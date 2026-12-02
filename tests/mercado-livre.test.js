@@ -139,7 +139,7 @@ test("model armazena os tokens cifrados e nunca os envia em texto puro ao banco"
 test("página de contas renderiza lista vazia e estado sem credenciais", async () => {
     const ejs = require("ejs");
     const html = await ejs.renderFile(require("node:path").join(__dirname, "../mvc/views/Integracoes/contas.ejs"), {
-        contas: [], usuario: { nome: "Gabriel", perfil: "admin" }, mensagem: null, oauthConfigurado: false,
+        contas: [], usuario: { nome: "Gabriel", perfil: "admin" }, mensagem: null, oauthConfigurado: false, csrfToken: "csrf-fixture",
     });
     assert.match(html, /Contas de marketplace/);
     assert.match(html, /Nenhuma conta conectada/);

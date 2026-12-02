@@ -8,7 +8,7 @@ class UsuarioModel {
     async listar() {
         const [usuarios] = await this.conexao.execute(
             `SELECT id, nome, usuario, perfil, ativo
-             FROM usuarios ORDER BY nome ASC`
+            FROM usuarios ORDER BY nome ASC`
         );
         return usuarios;
     }

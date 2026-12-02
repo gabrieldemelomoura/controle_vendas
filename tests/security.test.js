@@ -53,9 +53,27 @@ test("registra rotas de login, cadastro e recuperação com limites de tentativa
     const rotas = [];
     const app = { get: (...args) => rotas.push(["GET", ...args]), post: (...args) => rotas.push(["POST", ...args]) };
     new LoginController(app, {}, { enviarLinkRedefinicao: async () => {} });
-    for (const [method, route] of [["GET", "/recuperar-senha"], ["POST", "/recuperar-senha"], ["GET", "/redefinir-senha"], ["POST", "/redefinir-senha"], ["POST", "/cadastro"]]) {
+    for (const [method, route] of [["GET", "/recuperar-senha"], ["POST", "/recuperar-senha"], ["GET", "/redefinir-senha"], ["POST", "/redefinir-senha"], ["POST", "/cadastro"], ["POST", "/logout"]]) {
         assert.ok(rotas.some((item) => item[0] === method && item[1] === route), `${method} ${route} não foi registrada`);
     }
+});
+
+test("logout encerra a sessão, limpa o cookie e redireciona ao login", () => {
+    let destruida = false;
+    let cookieLimpo = false;
+    let destino;
+    let statusRedirect;
+    const controller = new LoginController({ get() {}, post() {} }, {}, {});
+    const req = { session: { destroy: (callback) => { destruida = true; callback(null); } } };
+    const res = {
+        clearCookie: (nome, opcoes) => { cookieLimpo = nome === "connect.sid" && opcoes.path === "/"; },
+        redirect: (status, url) => { statusRedirect = status; destino = url; },
+    };
+    controller.sair(req, res);
+    assert.equal(destruida, true);
+    assert.equal(cookieLimpo, true);
+    assert.equal(statusRedirect, 303);
+    assert.equal(destino, "/login");
 });
 
 test("pedido de recuperação não revela se um endereço existe e envia token somente ao usuário ativo", async () => {
