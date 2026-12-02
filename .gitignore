@@ -1,6 +1,6 @@
 node_modules/
 .env
-!.env.example
+.env.example
 SETUP_SEGURANCA.md
 controle_vendas.sql
 client_secret.json
