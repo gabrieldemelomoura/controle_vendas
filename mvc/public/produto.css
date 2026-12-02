@@ -1619,6 +1619,10 @@ a:focus-visible {
 .sidebar-subnav-link { min-height:27px; display:flex; align-items:center; padding:0 7px; border-radius:6px; color:#718092; font-size:10px; text-decoration:none; }
 .sidebar-subnav-link:hover { background:#f4f8fc; color:#147ac0; }
 .sidebar-subnav-link.is-active { background:#eaf5fd; color:#087fc7; font-weight:700; }
+.sidebar-logout-form { margin-left:auto; }
+.sidebar-logout-button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:31px; padding:0 9px; border:1px solid #e5ecf2; border-radius:7px; background:#fff; color:#718092; font:inherit; font-size:10px; cursor:pointer; }
+.sidebar-logout-button:hover { border-color:#f0cccc; background:#fff5f5; color:#b42318; }
+.sidebar-logout-button svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .module-placeholder { display:flex; min-height:300px; align-items:center; justify-content:center; flex-direction:column; padding:35px; border:1px solid #e5ecf2; border-radius:13px; background:white; box-shadow:0 3px 14px #20384e08; text-align:center; }
 .placeholder-icon { display:grid; width:52px; height:52px; place-items:center; border-radius:15px; background:#eaf5fd; color:#168cda; font-size:26px; }
 .placeholder-badge { margin-top:17px; color:#8c9aa8; font-size:8px; font-weight:800; letter-spacing:1.1px; }

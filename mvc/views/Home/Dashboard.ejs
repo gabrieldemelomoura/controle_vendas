@@ -11,7 +11,7 @@
 </head>
 <body class="app-body">
     <div class="app-shell">
-        <%- include("../partials/sidebar", { activePage: "dashboard", usuario }) %>
+        <%- include("../partials/sidebar", { activePage: "dashboard", usuario, csrfToken }) %>
         <main class="app-main">
             <header class="app-topbar">
                 <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" data-menu-toggle>☰</button>

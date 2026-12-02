@@ -12,7 +12,9 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "test": "node --test"
+    "test": "node --test",
+    "check:email": "node scripts/verificar-email.js",
+    "setup:gmail": "node scripts/autorizar-gmail.js"
   },
   "keywords": [],
   "dependencies": {
@@ -21,7 +23,6 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
-    "mysql2": "^3.24.6",
-    "nodemailer": "^10.6.1"
+    "mysql2": "^3.24.6"
   }
 }

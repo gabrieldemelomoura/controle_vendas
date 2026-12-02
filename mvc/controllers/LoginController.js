@@ -18,6 +18,7 @@ class LoginController {
         const limitarRecuperacao = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 
         this.app.get("/", (req, res) => res.redirect("/login"));
+        this.app.post("/logout", validarTokenCsrf, this.sair);
         this.app.get("/login", this.exibirLogin);
         this.app.post("/login", limitarLogin, validarTokenCsrf, this.autenticar);
         this.app.get("/cadastro", this.exibirCadastro);
@@ -29,6 +30,20 @@ class LoginController {
     }
 
     exibirLogin = (req, res) => res.render("Login/login", { erro: null, aba: "login" });
+
+    sair = (req, res) => {
+        const encerrar = (erro) => {
+            res.clearCookie("connect.sid", { path: "/" });
+            if (erro) {
+                console.error("Erro ao encerrar sessão:", erro.code || erro.name || "ERRO");
+                return res.status(500).send("Não foi possível encerrar a sessão. Tente novamente.");
+            }
+            return res.redirect(303, "/login");
+        };
+
+        if (!req.session) return encerrar(null);
+        return req.session.destroy(encerrar);
+    };
 
     exibirCadastro = (req, res) => res.render("Login/login", { erro: null, aba: "cadastro" });
 
@@ -116,7 +131,7 @@ class LoginController {
             }
         } catch (erro) {
             // A resposta continua genérica para não revelar se o e-mail está cadastrado.
-            if (erro.code === "SMTP_NOT_CONFIGURED" || erro.code === "MAIL_CONFIG_MISSING") {
+            if (erro.code === "GOOGLE_OAUTH_NOT_CONFIGURED" || erro.code === "MAIL_CONFIG_MISSING") {
                 console.warn("Recuperação de senha indisponível: configure o serviço de e-mail e APP_BASE_URL.");
             } else {
                 console.error("Erro ao processar recuperação de senha:", erro.message);
