@@ -31,7 +31,7 @@ class HomeController {
             return res.status(500).render("Home/Dashboard", {
                 dias,
                 usuario: req.session.usuario,
-                resumo: { faturamento: 0, liquidoMarketplace: 0, lucroBruto: 0, lucroLiquido: 0 },
+                resumo: { faturamento: 0, liquidoMarketplace: 0, custoProdutos: 0, lucroBruto: 0, margemContribuicao: 0, vendasSemCusto: 0, vendasSemLiquido: 0 },
                 pontos: [],
                 maisVendidos: [],
                 menosVendidos: [],

@@ -11,10 +11,10 @@ test("DashboardModel agrega finanças, série diária e rankings sem alterar os 
         async execute(sql, parametros) {
             chamadas.push({ sql, parametros });
             if (sql.includes("AS faturamento") && sql.includes("AS custoProdutos")) {
-                return [[{ faturamento: "1000.00", liquidoMarketplace: "800.00", custoProdutos: "300.00", lucroBruto: "700.00", lucroLiquido: "500.00" }]];
+                return [[{ faturamento: "1000.00", liquidoMarketplace: "800.00", custoProdutos: "300.00", lucroBruto: "700.00", margemContribuicao: "500.00", vendasSemCusto: 0, vendasSemLiquido: 0 }]];
             }
             if (sql.includes("DATE_FORMAT")) {
-                return [[{ data: "2026-11-25", faturamento: "1000.00", liquidoMarketplace: "800.00", lucroBruto: "700.00", lucroLiquido: "500.00" }]];
+                return [[{ data: parametros[0].slice(0, 10), faturamento: "1000.00", liquidoMarketplace: "800.00", lucroBruto: "700.00", margemContribuicao: "500.00" }]];
             }
             if (sql.includes("ORDER BY ranking.unidades_vendidas DESC")) {
                 return [[{ id: 1, sku: "P-1", nome: "Produto 1", unidades_vendidas: "3", faturamento: "1000.00" }]];
@@ -26,12 +26,14 @@ test("DashboardModel agrega finanças, série diária e rankings sem alterar os 
 
     assert.equal(chamadas.length, 4);
     assert.equal(resultado.resumo.lucroBruto, 700);
-    assert.equal(resultado.resumo.lucroLiquido, 500);
+    assert.equal(resultado.resumo.margemContribuicao, 500);
+    assert.equal(resultado.resumo.vendasSemCusto, 0);
     assert.equal(resultado.pontos.length, 7);
     assert.ok(resultado.pontos.some((ponto) => ponto.faturamento === 1000));
     assert.equal(resultado.maisVendidos[0].unidades_vendidas, 3);
     assert.equal(resultado.menosVendidos[0].unidades_vendidas, 0);
     assert.ok(chamadas.every(({ sql }) => /status_normalizado IN/.test(sql)));
+    assert.ok(chamadas.every(({ sql }) => !/p\.custo_atual/.test(sql)));
     assert.ok(chamadas.every(({ parametros }) => parametros.length === 2));
 });
 
@@ -61,18 +63,36 @@ test("dashboard apresenta os quatro valores em reais e os dois rankings", async 
         usuario: { id: 1, nome: "Admin", perfil: "admin" },
         dias: 7,
         erro: null,
-        resumo: { faturamento: 1000, liquidoMarketplace: 800, lucroBruto: 700, lucroLiquido: 500 },
-        pontos: [{ data: "2026-11-25", faturamento: 1000, liquidoMarketplace: 800, lucroBruto: 700, lucroLiquido: 500 }],
+        resumo: { faturamento: 1000, liquidoMarketplace: 800, custoProdutos: 300, lucroBruto: 700, margemContribuicao: 500, vendasSemCusto: 0, vendasSemLiquido: 0 },
+        pontos: [{ data: "2026-11-25", faturamento: 1000, liquidoMarketplace: 800, lucroBruto: 700, margemContribuicao: 500 }],
         maisVendidos: [{ id: 1, sku: "P-1", nome: "Mais vendido", unidades_vendidas: 3, faturamento: 1000 }],
         menosVendidos: [{ id: 2, sku: "P-2", nome: "Menos vendido", unidades_vendidas: 0, faturamento: 0 }],
         csrfToken: "csrf-fixture",
     });
 
     assert.match(html, /FATURAMENTO/);
-    assert.match(html, /LUCRO BRUTO/);
-    assert.match(html, /LUCRO LÍQUIDO \/ MARGEM \(R\$\)/);
+    assert.match(html, /LUCRO BRUTO ESTIMADO/);
+    assert.match(html, /MARGEM DE CONTRIBUIÇÃO \(R\$\)/);
+    assert.match(html, /não é lucro líquido/i);
     assert.match(html, /Mais vendido/);
     assert.match(html, /Menos vendido/);
     assert.match(html, /href="\/home"/);
     assert.match(html, /Dashboard/);
+});
+
+test("dashboard avisa quando vendas não têm dados suficientes para calcular resultados", async () => {
+    const view = path.join(__dirname, "..", "mvc", "views", "Home", "Dashboard.ejs");
+    const html = await ejs.renderFile(view, {
+        usuario: { id: 1, nome: "Admin", perfil: "admin" },
+        dias: 7,
+        erro: null,
+        resumo: { faturamento: 1000, liquidoMarketplace: 800, custoProdutos: 0, lucroBruto: 0, margemContribuicao: 0, vendasSemCusto: 2, vendasSemLiquido: 1 },
+        pontos: [],
+        maisVendidos: [],
+        menosVendidos: [],
+        csrfToken: "csrf-fixture",
+    });
+
+    assert.match(html, /2 venda\(s\) sem custo histórico completo/);
+    assert.match(html, /1 sem valor líquido do marketplace/);
 });

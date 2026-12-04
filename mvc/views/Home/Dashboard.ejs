@@ -36,15 +36,21 @@
                 <section class="dashboard-metrics" aria-label="Resumo financeiro">
                     <article class="dashboard-metric metric-revenue"><span>FATURAMENTO</span><strong><%= new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(resumo.faturamento) %></strong><small>Vendas aprovadas no período</small></article>
                     <article class="dashboard-metric metric-marketplace"><span>LÍQUIDO DO MARKETPLACE</span><strong><%= new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(resumo.liquidoMarketplace) %></strong><small>Valor líquido registrado nas vendas</small></article>
-                    <article class="dashboard-metric metric-gross"><span>LUCRO BRUTO</span><strong><%= new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(resumo.lucroBruto) %></strong><small>Faturamento menos custo dos produtos</small></article>
-                    <article class="dashboard-metric metric-net"><span>LUCRO LÍQUIDO / MARGEM (R$)</span><strong><%= new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(resumo.lucroLiquido) %></strong><small>Líquido do marketplace menos custo dos produtos</small></article>
+                    <article class="dashboard-metric metric-gross"><span>LUCRO BRUTO ESTIMADO</span><strong><%= new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(resumo.lucroBruto) %></strong><small>Faturamento dos itens menos custos históricos registrados</small></article>
+                    <article class="dashboard-metric metric-net"><span>MARGEM DE CONTRIBUIÇÃO (R$)</span><strong><%= new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(resumo.margemContribuicao) %></strong><small>Líquido do marketplace menos custo dos produtos</small></article>
                 </section>
+
+                <% if ((resumo.vendasSemCusto || 0) > 0 || (resumo.vendasSemLiquido || 0) > 0) { %>
+                    <div class="app-alert app-alert-warning" role="status">
+                        Os resultados são parciais: <%= resumo.vendasSemCusto || 0 %> venda(s) sem custo histórico completo e <%= resumo.vendasSemLiquido || 0 %> sem valor líquido do marketplace não entram no cálculo da margem.
+                    </div>
+                <% } %>
 
                 <% const series = [
                     { nome: "Faturamento", campo: "faturamento", cor: "#a238df" },
                     { nome: "Líquido do marketplace", campo: "liquidoMarketplace", cor: "#278fce" },
                     { nome: "Lucro bruto", campo: "lucroBruto", cor: "#12b886" },
-                    { nome: "Lucro líquido / margem (R$)", campo: "lucroLiquido", cor: "#f59e0b" },
+                    { nome: "Margem de contribuição (R$)", campo: "margemContribuicao", cor: "#f59e0b" },
                 ];
                 const valoresGrafico = pontos.flatMap((ponto) => series.map((item) => Number(ponto[item.campo] || 0)));
                 const minimo = Math.min(0, ...valoresGrafico);
@@ -61,7 +67,7 @@
                     <div class="dashboard-panel-heading"><div><h2 id="chart-title">Evolução dos resultados</h2><p>Valores diários em reais; a margem é exibida como valor monetário, sem percentual.</p></div><span class="chart-period-label">Últimos <%= dias %> dias</span></div>
                     <div class="dashboard-legend"><% series.forEach((item) => { %><span><i style="--legend-color:<%= item.cor %>"></i><%= item.nome %></span><% }); %></div>
                     <div class="dashboard-chart-scroll">
-                        <svg class="dashboard-chart" viewBox="0 0 1000 260" role="img" aria-label="Gráfico de faturamento, líquido do marketplace, lucro bruto e lucro líquido em reais">
+                        <svg class="dashboard-chart" viewBox="0 0 1000 260" role="img" aria-label="Gráfico de faturamento, líquido do marketplace, lucro bruto estimado e margem de contribuição em reais">
                             <% for (let linha = 0; linha <= 4; linha += 1) { const y = topoGrafico + linha * alturaGrafico / 4; const valor = maximo - linha * (maximo - minimo) / 4; %>
                                 <line x1="30" y1="<%= y %>" x2="970" y2="<%= y %>" class="chart-grid-line" />
                                 <text x="22" y="<%= y - 4 %>" class="chart-axis-label" text-anchor="end"><%= formatarMoeda(valor) %></text>
@@ -92,7 +98,7 @@
                         </tbody></table></div><% } else { %><div class="ranking-empty">Cadastre produtos para exibir quais estão vendendo menos.</div><% } %>
                     </article>
                 </section>
-                <p class="dashboard-calculation-note">Cálculos no período selecionado: lucro bruto = faturamento − custo dos produtos; lucro líquido / margem em R$ = líquido recebido do marketplace − custo dos produtos. Despesas gerais ainda não cadastradas por venda não entram nesse cálculo.</p>
+                <p class="dashboard-calculation-note">Cálculos no período: lucro bruto estimado = faturamento dos itens − custo histórico dos produtos; margem de contribuição = líquido do marketplace − custo histórico dos produtos. Vendas sem custo histórico completo não entram nesses resultados. Margem de contribuição não é lucro líquido: ainda não desconta impostos, anúncios e despesas operacionais.</p>
                 <footer class="app-footer"><span>© <%= new Date().getFullYear() %> Martins Importadora</span><span>Resumo de vendas e resultados</span></footer>
             </div>
         </main>
