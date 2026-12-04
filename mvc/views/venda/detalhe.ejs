@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Detalhes da venda | Martins Importadora</title>
+    <link rel="stylesheet" href="/produto.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="app-body">
+    <div class="app-shell">
+        <%- include("../partials/sidebar", { activePage, usuario, csrfToken }) %>
+        <main class="app-main">
+            <header class="app-topbar">
+                <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" data-menu-toggle>☰</button>
+                <div class="topbar-context"><span class="context-icon">▦</span><span>Operação</span><span>/</span><a href="/venda">Vendas</a><span>/</span><strong>Detalhes</strong></div>
+                <div class="topbar-account"><span class="account-avatar"><%= String(usuario?.nome || "U").charAt(0).toUpperCase() %></span><span><%= usuario?.nome || "Usuário" %></span></div>
+            </header>
+            <div class="app-content sales-content">
+                <% if (erro) { %><div class="app-alert app-alert-error" role="alert"><span>!</span><%= erro %></div><% } %>
+                <% if (!venda) { %>
+                    <div class="page-heading"><div><div class="page-eyebrow">OPERAÇÃO / VENDAS</div><h1>Venda não encontrada</h1><p>O pedido não existe ou não está disponível.</p></div><a class="app-button app-button-light" href="/venda">← Voltar às vendas</a></div>
+                    <section class="catalog-panel catalog-empty sales-empty"><span>⌕</span><h3>Não foi possível localizar este pedido</h3><p>Confira a lista de vendas para abrir um pedido existente.</p></section>
+                <% } else { %>
+                    <div class="page-heading"><div><div class="page-eyebrow">OPERAÇÃO / VENDAS / DETALHES</div><h1>Pedido #<%= venda.pedido_externo_id %></h1><p>Dados importados do marketplace, em modo de consulta.</p></div><a class="app-button app-button-light" href="/venda">← Voltar às vendas</a></div>
+                    <section class="sales-detail-summary">
+                        <article><span>Marketplace</span><strong><%= ({ mercadolivre: "Mercado Livre", shopee: "Shopee", amazon: "Amazon" })[venda.marketplace] || venda.marketplace %></strong><small><%= venda.nome_exibicao || "Conta vinculada" %></small></article>
+                        <article><span>Status normalizado</span><strong><%= venda.status_normalizado || "Desconhecido" %></strong><small><%= venda.status_marketplace || "Sem status original" %></small></article>
+                        <article><span>Data do pedido</span><strong><%= venda.criado_no_marketplace_em ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(venda.criado_no_marketplace_em)) : "—" %></strong><small>Aprovado: <%= venda.aprovado_no_marketplace_em ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(venda.aprovado_no_marketplace_em)) : "não informado" %></small></article>
+                    </section>
+                    <section class="catalog-panel sales-detail-panel">
+                        <div class="catalog-header"><div><h2>Itens do pedido</h2><p>Nome e SKU preservados conforme os dados da venda.</p></div><span class="result-count"><strong><%= itens.length %></strong> item(ns)</span></div>
+                        <% if (itens.length) { %><div class="products-table-scroll"><table class="products-table sales-table"><thead><tr><th>Produto</th><th>Quantidade</th><th>Preço unitário</th><th>Total do item</th><th>Custo histórico unitário</th></tr></thead><tbody>
+                            <% itens.forEach((item) => { %><tr><td><strong><%= item.nome_produto_snapshot %></strong><small><%= item.sku_snapshot || "SKU não informado" %></small></td><td><%= new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(Number(item.quantidade)) %></td><td><%= new Intl.NumberFormat("pt-BR", { style: "currency", currency: venda.moeda || "BRL" }).format(Number(item.preco_unitario)) %></td><td><%= new Intl.NumberFormat("pt-BR", { style: "currency", currency: venda.moeda || "BRL" }).format(Number(item.total_item)) %></td><td><%= item.custo_unitario_snapshot === null ? "Não registrado" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: venda.moeda || "BRL" }).format(Number(item.custo_unitario_snapshot)) %></td></tr><% }); %>
+                        </tbody></table></div><% } else { %><div class="sales-detail-empty">Não há itens vinculados a este pedido.</div><% } %>
+                    </section>
+                    <section class="sales-detail-grid">
+                        <article class="catalog-panel sales-financial-panel"><div class="catalog-header"><div><h2>Valores do pedido</h2><p>Valores recebidos na sincronização.</p></div></div><dl class="sales-value-list">
+                            <div><dt>Total dos itens</dt><dd><%= venda.valor_itens_bruto === null ? "—" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: venda.moeda || "BRL" }).format(Number(venda.valor_itens_bruto)) %></dd></div>
+                            <div><dt>Frete pago pelo cliente</dt><dd><%= venda.valor_frete_cliente === null ? "—" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: venda.moeda || "BRL" }).format(Number(venda.valor_frete_cliente)) %></dd></div>
+                            <div><dt>Total bruto</dt><dd><%= venda.valor_total_bruto === null ? "—" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: venda.moeda || "BRL" }).format(Number(venda.valor_total_bruto)) %></dd></div>
+                            <div class="sales-value-highlight"><dt>Líquido informado pelo marketplace</dt><dd><%= venda.valor_liquido_marketplace === null ? "Não informado" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: venda.moeda || "BRL" }).format(Number(venda.valor_liquido_marketplace)) %></dd></div>
+                        </dl></article>
+                        <article class="catalog-panel sales-financial-panel"><div class="catalog-header"><div><h2>Lançamentos registrados</h2><p>Valores individuais, sem consolidar sinal ou lucro.</p></div></div>
+                            <% if (lancamentos.length) { %><div class="sales-ledger-list"><% lancamentos.forEach((lancamento) => { %><div><span><strong><%= lancamento.categoria %></strong><small><%= lancamento.origem %><%= lancamento.descricao ? ` · ${lancamento.descricao}` : "" %></small></span><strong><%= new Intl.NumberFormat("pt-BR", { style: "currency", currency: venda.moeda || "BRL" }).format(Number(lancamento.valor)) %></strong></div><% }); %></div><% } else { %><div class="sales-detail-empty">Nenhum lançamento financeiro foi importado para este pedido.</div><% } %>
+                        </article>
+                    </section>
+                    <p class="sales-data-note">O valor líquido registrado não equivale necessariamente ao lucro líquido. O custo histórico só pode ser calculado quando foi salvo para cada item.</p>
+                <% } %>
+                <footer class="app-footer"><span>© <%= new Date().getFullYear() %> Martins Importadora</span><span>Consulta de vendas</span></footer>
+            </div>
+        </main>
+    </div>
+    <div class="sidebar-overlay" data-sidebar-overlay></div>
+    <script>
+        const menuButton = document.querySelector("[data-menu-toggle]");
+        const sidebar = document.querySelector("#app-sidebar");
+        const overlay = document.querySelector("[data-sidebar-overlay]");
+        const fecharMenu = () => { sidebar.classList.remove("sidebar-open"); overlay.classList.remove("overlay-open"); menuButton.setAttribute("aria-expanded", "false"); };
+        menuButton.addEventListener("click", () => { const aberto = sidebar.classList.toggle("sidebar-open"); overlay.classList.toggle("overlay-open", aberto); menuButton.setAttribute("aria-expanded", String(aberto)); });
+        overlay.addEventListener("click", fecharMenu);
+    </script>
+</body>
+</html>
