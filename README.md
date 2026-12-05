@@ -119,6 +119,8 @@ npm test
 4. Desenvolver estoque e módulos financeiros.
 5. Adicionar integrações com Shopee e Amazon.
 
+O checklist detalhado de desenvolvimento, segurança pré-publicação e entrega está em [`docs/CHECKLIST_PROJETO.md`](docs/CHECKLIST_PROJETO.md).
+
 ---
 
 Projeto desenvolvido para apoiar a operação da **Martins Importadora**.

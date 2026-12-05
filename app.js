@@ -15,6 +15,7 @@ const LoginController = require("./mvc/controllers/LoginController");
 const UsuarioController = require("./mvc/controllers/UsuarioController");
 const ModuloController = require("./mvc/controllers/ModuloController");
 const MercadoLivreController = require("./mvc/controllers/MercadoLivreController");
+const AnaliseVendasController = require("./mvc/controllers/AnaliseVendasController");
 const { fornecerTokenCsrf } = require("./mvc/middlewares/Csrf");
 const DashboardModel = require("./mvc/model/DashboardModel");
 
@@ -71,6 +72,7 @@ class Server {
         new LoginController(this.app);
         new UsuarioController(this.app);
         new MercadoLivreController(this.app);
+        new AnaliseVendasController(this.app);
         new ModuloController(this.app);
     }
 

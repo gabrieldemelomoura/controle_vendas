@@ -434,6 +434,27 @@ body {
     margin-bottom: 23px;
 }
 
+.trap-field {
+    position: absolute !important;
+    left: -10000px !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+}
+
+.login-captcha {
+    display: grid;
+    justify-content: center;
+    gap: 7px;
+    margin: 0 0 16px;
+}
+
+.login-captcha small {
+    color: #858585;
+    font-size: 10px;
+    text-align: center;
+}
+
 .form-group label {
     display: block;
     margin-bottom: 10px;

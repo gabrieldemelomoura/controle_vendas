@@ -3,18 +3,22 @@ const crypto = require("node:crypto");
 const { rateLimit } = require("express-rate-limit");
 const LoginModel = require("../model/LoginModel");
 const EmailService = require("../services/EmailService");
+const LoginProtectionService = require("../services/LoginProtectionService");
+const TurnstileService = require("../services/TurnstileService");
 const { validarTokenCsrf } = require("../middlewares/Csrf");
 
 class LoginController {
-    constructor(app, loginModel = new LoginModel(), emailService = new EmailService()) {
+    constructor(app, loginModel = new LoginModel(), emailService = new EmailService(), protecao = new LoginProtectionService(), captchaService = new TurnstileService()) {
         this.app = app;
         this.loginModel = loginModel;
         this.emailService = emailService;
+        this.protecao = protecao;
+        this.captchaService = captchaService;
         this.configurarRotas();
     }
 
     configurarRotas() {
-        const limitarLogin = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
+        const limitarLogin = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
         const limitarRecuperacao = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 
         this.app.get("/", (req, res) => res.redirect("/login"));
@@ -29,7 +33,17 @@ class LoginController {
         this.app.post("/redefinir-senha", limitarRecuperacao, validarTokenCsrf, this.redefinirSenha);
     }
 
-    exibirLogin = (req, res) => res.render("Login/login", { erro: null, aba: "login" });
+    exibirLogin = (req, res) => res.render("Login/login", {
+        erro: null, aba: "login", captchaRequired: false,
+        captchaSiteKey: this.captchaService.siteKey, usuarioDigitado: "",
+    });
+
+    renderizarLogin = (res, { erro, status = 401, captchaRequired = false, usuarioDigitado = "" }) =>
+        res.status(status).render("Login/login", {
+            erro, aba: "login", captchaRequired,
+            captchaSiteKey: this.captchaService.siteKey,
+            usuarioDigitado, csrfToken: res.locals?.csrfToken,
+        });
 
     sair = (req, res) => {
         const encerrar = (erro) => {
@@ -45,28 +59,88 @@ class LoginController {
         return req.session.destroy(encerrar);
     };
 
-    exibirCadastro = (req, res) => res.render("Login/login", { erro: null, aba: "cadastro" });
+    exibirCadastro = (req, res) => res.render("Login/login", {
+        erro: null, aba: "cadastro", captchaRequired: false,
+        captchaSiteKey: this.captchaService.siteKey, usuarioDigitado: "",
+    });
 
     autenticar = async (req, res) => {
-        try {
-            const usuario = String(req.body?.usuario || "").trim().toLowerCase();
-            const senha = req.body?.senha;
-            if (!usuario || typeof senha !== "string" || !senha) {
-                return res.status(400).render("Login/login", { erro: "Informe o usuário e a senha.", aba: "login" });
-            }
+        const usuario = String(req.body?.usuario || "").trim().toLowerCase();
+        const senha = req.body?.senha;
+        const senhaComTamanhoAceitavel = typeof senha === "string" && Buffer.byteLength(senha, "utf8") <= 72;
+        if (!usuario || usuario.length > 150 || !senhaComTamanhoAceitavel) {
+            return this.renderizarLogin(res, { erro: "Usuário ou senha inválidos.", status: 401, usuarioDigitado: usuario.slice(0, 150) });
+        }
 
+        const avaliacao = this.protecao.avaliar({
+            req,
+            identifier: usuario,
+            honeypot: req.body?.website,
+        });
+        if (avaliacao.risco === "alto") {
+            res.set?.("Retry-After", "60");
+            return this.renderizarLogin(res, {
+                erro: "Não foi possível validar esta tentativa. Aguarde um minuto e tente novamente.",
+                status: 429,
+                usuarioDigitado: usuario,
+            });
+        }
+
+        if (avaliacao.risco === "medio") {
+            if (this.captchaService.disponivel) {
+                const tokenCaptcha = req.body?.["cf-turnstile-response"];
+                if (typeof tokenCaptcha !== "string" || !tokenCaptcha) {
+                    return this.renderizarLogin(res, {
+                        erro: "Para proteger sua conta, confirme a verificação adicional e tente novamente.",
+                        status: 428,
+                        captchaRequired: true,
+                        usuarioDigitado: usuario,
+                    });
+                }
+                const captchaValido = await this.captchaService.verificar(tokenCaptcha, req.ip);
+                if (!captchaValido) {
+                    return this.renderizarLogin(res, {
+                        erro: "A verificação expirou ou não foi concluída. Faça-a novamente.",
+                        status: 403,
+                        captchaRequired: true,
+                        usuarioDigitado: usuario,
+                    });
+                }
+            } else if (process.env.NODE_ENV === "production") {
+                return this.renderizarLogin(res, {
+                    erro: "A verificação de segurança está indisponível. Tente novamente mais tarde.",
+                    status: 503,
+                    usuarioDigitado: usuario,
+                });
+            }
+        }
+
+        if (!this.protecao.adquirirCapacidade()) {
+            res.set?.("Retry-After", "3");
+            return this.renderizarLogin(res, {
+                erro: "O sistema está recebendo muitas tentativas agora. Aguarde alguns segundos e tente novamente.",
+                status: 429,
+                usuarioDigitado: usuario,
+            });
+        }
+
+        try {
             const usuarioEncontrado = await this.loginModel.buscarPorUsuario(usuario);
             const senhaValida = usuarioEncontrado && Number(usuarioEncontrado.ativo) === 1 &&
                 await bcrypt.compare(senha, usuarioEncontrado.senha_hash);
             if (!senhaValida) {
-                return res.status(401).render("Login/login", { erro: "Usuário ou senha inválidos.", aba: "login" });
+                this.protecao.registrarFalha(avaliacao.chaveConta);
+                return this.renderizarLogin(res, { erro: "Usuário ou senha inválidos.", status: 401, usuarioDigitado: usuario });
             }
 
+            this.protecao.registrarSucesso(avaliacao.chaveConta, res);
             await this.iniciarSessao(req, usuarioEncontrado);
             return res.redirect("/home");
         } catch (erro) {
-            console.error("Erro ao autenticar:", erro);
-            return res.status(500).render("Login/login", { erro: "Ocorreu um erro ao tentar entrar.", aba: "login" });
+            console.error("Erro ao autenticar:", erro.code || erro.name || "ERRO");
+            return this.renderizarLogin(res, { erro: "Ocorreu um erro ao tentar entrar.", status: 500, usuarioDigitado: usuario });
+        } finally {
+            this.protecao.liberarCapacidade();
         }
     };
 

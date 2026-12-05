@@ -3,7 +3,6 @@ const { exigirLogin } = require("../middlewares/Autenticacao");
 const modulos = [
     { rota: "/estoque", titulo: "Estoque", chave: "estoque", grupo: "OPERAÇÃO", descricao: "O controle de estoque será desenvolvido em uma próxima etapa." },
     { rota: "/anuncios", titulo: "Anúncios / Marketplaces", chave: "anuncios", grupo: "OPERAÇÃO", descricao: "Aqui ficarão os anúncios e a conexão com o Mercado Livre." },
-    { rota: "/relatorios", titulo: "Relatórios", chave: "relatorios", grupo: "OPERAÇÃO", descricao: "Os relatórios serão construídos depois da importação e validação das vendas." },
     { rota: "/financeiro", titulo: "Financeiro", chave: "financeiro", grupo: "FINANCEIRO", descricao: "Resumo e ferramentas financeiras entrarão nesta área." },
     { rota: "/financeiro/vencimentos", titulo: "Vencimentos", chave: "financeiro-vencimentos", grupo: "FINANCEIRO", descricao: "A área de vencimentos está planejada para uma próxima etapa." },
     { rota: "/financeiro/despesas", titulo: "Despesas", chave: "financeiro-despesas", grupo: "FINANCEIRO", descricao: "O cadastro e acompanhamento de despesas será implementado nesta área." },
