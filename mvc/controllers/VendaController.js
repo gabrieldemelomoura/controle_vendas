@@ -74,7 +74,7 @@ class VendaController {
                 totalPaginas,
             });
         } catch (erro) {
-            console.error("Erro ao listar vendas:", erro);
+            console.error("Erro ao listar vendas:", erro.code || erro.name || "ERRO");
             return res.status(500).render("venda/venda", {
                 ...baseView,
                 vendas: [], total: 0, faturamento: 0, liquidoMarketplace: 0,
@@ -100,7 +100,7 @@ class VendaController {
                 csrfToken: res.locals.csrfToken,
             });
         } catch (erro) {
-            console.error("Erro ao carregar detalhes da venda:", erro);
+            console.error("Erro ao carregar detalhes da venda:", erro.code || erro.name || "ERRO");
             return res.status(500).render("venda/detalhe", {
                 venda: null, itens: [], lancamentos: [], usuario: req.session.usuario,
                 activePage: "vendas", csrfToken: res.locals.csrfToken,

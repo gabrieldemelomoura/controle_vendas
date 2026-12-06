@@ -50,7 +50,7 @@ class MercadoLivreController {
             req.session.mercadoLivreOAuthState = { value: state, createdAt: Date.now() };
             return res.redirect(this.service.urlAutorizacao(state));
         } catch (erro) {
-            console.error("Configuração OAuth do Mercado Livre inválida:", erro.message);
+            console.error("Configuração OAuth do Mercado Livre inválida:", erro.code || erro.name || "ERRO");
             return res.redirect("/contas?status=erro");
         }
     };

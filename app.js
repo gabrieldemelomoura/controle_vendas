@@ -2,10 +2,16 @@ const express = require("express");
 const session = require("express-session");
 const path = require("path");
 const fs = require("node:fs");
+const crypto = require("node:crypto");
 
 const caminhoEnv = path.join(__dirname, ".env");
 if (fs.existsSync(caminhoEnv) && typeof process.loadEnvFile === "function") {
     process.loadEnvFile(caminhoEnv);
+}
+
+if (!process.env.SESSION_SECRET) {
+    if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET deve estar configurado em produção.");
+    process.env.SESSION_SECRET = crypto.randomBytes(64).toString("hex");
 }
 
 const HomeController = require("./mvc/controllers/HomeController");
@@ -16,6 +22,7 @@ const UsuarioController = require("./mvc/controllers/UsuarioController");
 const ModuloController = require("./mvc/controllers/ModuloController");
 const MercadoLivreController = require("./mvc/controllers/MercadoLivreController");
 const AnaliseVendasController = require("./mvc/controllers/AnaliseVendasController");
+const ConfiguracaoAlertaController = require("./mvc/controllers/ConfiguracaoAlertaController");
 const { fornecerTokenCsrf } = require("./mvc/middlewares/Csrf");
 const DashboardModel = require("./mvc/model/DashboardModel");
 
@@ -42,9 +49,7 @@ class Server {
 
         this.app.use(
             session({
-            secret:
-                process.env.SESSION_SECRET ||
-                "chave-local-apenas-para-desenvolvimento",
+            secret: process.env.SESSION_SECRET,
             resave: false,
             saveUninitialized: false,
             cookie: {
@@ -73,6 +78,7 @@ class Server {
         new UsuarioController(this.app);
         new MercadoLivreController(this.app);
         new AnaliseVendasController(this.app);
+        new ConfiguracaoAlertaController(this.app);
         new ModuloController(this.app);
     }
 

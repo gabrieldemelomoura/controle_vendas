@@ -60,7 +60,10 @@ test("rota de análise exige autenticação e normaliza período e canal", async
         filtros = opcoes;
         return { periodos: null, produtos: [], alertas: [], totais: { unidadesAtuais: 0, unidadesAnteriores: 0, produtosAnalisados: 0 } };
     } };
-    const controller = new AnaliseVendasController({ get: (...args) => rotas.push(args) }, model);
+    const controller = new AnaliseVendasController(
+        { get: (...args) => rotas.push(args), post: (...args) => rotas.push(args) },
+        model, undefined, { obter: async () => ({ quedaPercentual: 30, minimoUnidades: 3 }) }
+    );
     const rota = rotas[0];
     assert.equal(rota[0], "/relatorios");
     assert.equal(typeof rota[1], "function");
@@ -69,7 +72,7 @@ test("rota de análise exige autenticação e normaliza período e canal", async
         locals: { csrfToken: "csrf-test" },
         render: (view, locals) => { render = { view, locals }; },
     });
-    assert.deepEqual(filtros, { dias: 7, marketplace: "" });
+    assert.deepEqual(filtros, { dias: 7, marketplace: "", configuracao: { quedaPercentual: 30, minimoUnidades: 3 } });
     assert.equal(render.view, "Relatorios/analise-vendas");
     assert.equal(render.locals.csrfToken, "csrf-test");
 });
@@ -81,9 +84,10 @@ test("demonstração usa fixtures no ambiente development sem consultar o model"
         let chamadasBanco = 0;
         let render;
         const controller = new AnaliseVendasController(
-            { get() {} },
+            { get() {}, post() {} },
             { obterComparativo: async () => { chamadasBanco += 1; throw new Error("não deveria consultar o banco"); } },
-            obterDemonstracao
+            obterDemonstracao,
+            { obter: async () => ({ quedaPercentual: 30, minimoUnidades: 3 }) }
         );
         await controller.listar({ query: { demo: "1", dias: "7" }, session: { usuario: { id: 1 } } }, {
             locals: {},
@@ -106,12 +110,13 @@ test("parâmetro demo é ignorado fora de development", async () => {
         let chamadasBanco = 0;
         let render;
         const controller = new AnaliseVendasController(
-            { get() {} },
+            { get() {}, post() {} },
             { obterComparativo: async () => {
                 chamadasBanco += 1;
                 return { periodos: null, produtos: [], alertas: [], totais: { unidadesAtuais: 0, unidadesAnteriores: 0, produtosAnalisados: 0 } };
             } },
-            () => { throw new Error("demonstração não pode rodar em produção"); }
+            () => { throw new Error("demonstração não pode rodar em produção"); },
+            { obter: async () => ({ quedaPercentual: 30, minimoUnidades: 3 }) }
         );
         await controller.listar({ query: { demo: "1" }, session: { usuario: { id: 1 } } }, {
             locals: {},

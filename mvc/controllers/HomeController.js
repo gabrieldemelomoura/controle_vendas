@@ -27,7 +27,7 @@ class HomeController {
                 erro: null,
             });
         } catch (erro) {
-            console.error("Erro ao carregar o dashboard:", erro);
+            console.error("Erro ao carregar o dashboard:", erro.code || erro.name || "ERRO");
             return res.status(500).render("Home/Dashboard", {
                 dias,
                 usuario: req.session.usuario,

@@ -170,7 +170,7 @@ class LoginController {
             if (erro.code === "ER_DUP_ENTRY") {
                 return res.status(409).render("Login/login", { erro: "Já existe uma conta cadastrada com esse e-mail.", aba: "cadastro" });
             }
-            console.error("Erro ao cadastrar usuário:", erro);
+            console.error("Erro ao cadastrar usuário:", erro.code || erro.name || "ERRO");
             return res.status(500).render("Login/login", { erro: "Não foi possível criar a conta. Tente novamente.", aba: "cadastro" });
         }
     };
@@ -208,7 +208,7 @@ class LoginController {
             if (erro.code === "GOOGLE_OAUTH_NOT_CONFIGURED" || erro.code === "MAIL_CONFIG_MISSING") {
                 console.warn("Recuperação de senha indisponível: configure o serviço de e-mail e APP_BASE_URL.");
             } else {
-                console.error("Erro ao processar recuperação de senha:", erro.message);
+                console.error("Erro ao processar recuperação de senha:", erro.code || erro.name || "ERRO");
             }
         }
 
@@ -226,7 +226,7 @@ class LoginController {
             if (!valido) return res.status(400).render("Login/redefinir-senha", { token: "", erro: "Este link é inválido ou expirou." });
             return res.render("Login/redefinir-senha", { token, erro: null });
         } catch (erro) {
-            console.error("Erro ao validar link de redefinição:", erro);
+            console.error("Erro ao validar link de redefinição:", erro.code || erro.name || "ERRO");
             return res.status(500).render("Login/redefinir-senha", { token: "", erro: "Não foi possível validar o link agora." });
         }
     };
@@ -252,7 +252,7 @@ class LoginController {
             if (!atualizada) return res.status(400).render("Login/redefinir-senha", { token: "", erro: "Este link é inválido ou expirou." });
             return res.render("Login/senha-redefinida", { erro: null });
         } catch (erro) {
-            console.error("Erro ao redefinir senha:", erro);
+            console.error("Erro ao redefinir senha:", erro.code || erro.name || "ERRO");
             return res.status(500).render("Login/redefinir-senha", { token, erro: "Não foi possível salvar a nova senha." });
         }
     };

@@ -44,7 +44,7 @@ class ProdutoController {
                 erro: null,
             });
         } catch (erro) {
-            console.error("Erro ao listar produtos:", erro);
+            console.error("Erro ao listar produtos:", erro.code || erro.name || "ERRO");
             return res.status(500).render("produto/produto", {
                 produtos: [], statusProdutos: { total: 0, ativos: 0, inativos: 0 }, filtro: "ativos", percentualAtivos: 0,
                 usuario: req.session.usuario,
@@ -64,7 +64,7 @@ class ProdutoController {
             if (!produto || !produto.ativo) return res.redirect("/produto");
             return res.render("produto/formulario", { produto, erro: null, usuario: req.session.usuario });
         } catch (erro) {
-            console.error("Erro ao carregar produto para edição:", erro);
+            console.error("Erro ao carregar produto para edição:", erro.code || erro.name || "ERRO");
             return res.status(500).redirect("/produto");
         }
     };
@@ -77,7 +77,7 @@ class ProdutoController {
             return res.redirect("/produto?status=criado");
         } catch (erro) {
             if (erro.code === "ER_DUP_ENTRY") return res.status(409).render("produto/formulario", { produto: req.body, erro: "Este SKU já está cadastrado.", usuario: req.session.usuario });
-            console.error("Erro ao cadastrar produto:", erro);
+            console.error("Erro ao cadastrar produto:", erro.code || erro.name || "ERRO");
             return res.status(500).render("produto/formulario", { produto: req.body, erro: "Não foi possível cadastrar o produto.", usuario: req.session.usuario });
         }
     };
@@ -92,7 +92,7 @@ class ProdutoController {
             return res.redirect("/produto?status=atualizado");
         } catch (erro) {
             if (erro.code === "ER_DUP_ENTRY") return res.status(409).render("produto/formulario", { produto, erro: "Este SKU já está sendo usado por outro produto.", usuario: req.session.usuario });
-            console.error("Erro ao atualizar produto:", erro);
+            console.error("Erro ao atualizar produto:", erro.code || erro.name || "ERRO");
             return res.status(500).render("produto/formulario", { produto, erro: "Não foi possível atualizar o produto.", usuario: req.session.usuario });
         }
     };
@@ -103,7 +103,7 @@ class ProdutoController {
             if (!inativados) return res.redirect("/produto");
             return res.redirect("/produto?status=inativado");
         } catch (erro) {
-            console.error("Erro ao inativar produto:", erro);
+            console.error("Erro ao inativar produto:", erro.code || erro.name || "ERRO");
             return res.status(500).redirect("/produto");
         }
     };
@@ -114,7 +114,7 @@ class ProdutoController {
             if (!reativados) return res.redirect("/produto?filtro=inativos");
             return res.redirect("/produto?status=reativado");
         } catch (erro) {
-            console.error("Erro ao reativar produto:", erro);
+            console.error("Erro ao reativar produto:", erro.code || erro.name || "ERRO");
             return res.status(500).redirect("/produto?filtro=inativos");
         }
     };

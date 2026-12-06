@@ -30,7 +30,7 @@ class UsuarioController {
                 erro: null,
             });
         } catch (erro) {
-            console.error("Erro ao listar usuários:", erro);
+            console.error("Erro ao listar usuários:", erro.code || erro.name || "ERRO");
             return res.status(500).send("Não foi possível carregar a lista de usuários.");
         }
     };
@@ -53,7 +53,7 @@ class UsuarioController {
             const status = ativo ? "reativado" : "inativado";
             return res.redirect(`/admin/usuarios?status=${status}`);
         } catch (erro) {
-            console.error("Erro ao alterar estado do usuário:", erro);
+            console.error("Erro ao alterar estado do usuário:", erro.code || erro.name || "ERRO");
             return res.status(500).send("Não foi possível alterar o estado do usuário.");
         }
     };

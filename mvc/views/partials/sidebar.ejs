@@ -37,6 +37,7 @@
         <span class="nav-section-title nav-section-spaced">ADMINISTRAÇÃO</span>
         <a class="nav-link <%= paginaAtiva === 'contas' ? 'is-active' : '' %>" href="/contas"><svg><use href="#nav-account"/></svg><span>Contas</span></a>
         <% if (usuario && usuario.perfil === 'admin') { %>
+            <a class="nav-link <%= paginaAtiva === 'configuracoes-alertas' ? 'is-active' : '' %>" href="/admin/configuracoes/alertas"><svg><use href="#nav-category"/></svg><span>Configurar alertas</span></a>
             <a class="nav-link <%= paginaAtiva === 'usuarios' ? 'is-active' : '' %>" href="/admin/usuarios"><svg><use href="#nav-users"/></svg><span>Usuários</span></a>
         <% } %>
     </nav>

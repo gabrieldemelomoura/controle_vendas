@@ -18,7 +18,16 @@
             </header>
             <div class="app-content sales-analysis-content">
                 <% const demoAtiva = typeof demonstracao !== "undefined" && demonstracao;
-                   const modoDev = typeof modoDesenvolvimento !== "undefined" && modoDesenvolvimento; %>
+                   const modoDev = typeof modoDesenvolvimento !== "undefined" && modoDesenvolvimento;
+                   const configAlerta = typeof configuracao !== "undefined" && configuracao ? configuracao : { quedaPercentual: 30, minimoUnidades: 3 };
+                   const historicoAlertas = typeof alertasHistorico !== "undefined" && Array.isArray(alertasHistorico) ? alertasHistorico : [];
+                   const statusHistorico = { novo: "Novo", lido: "Lido", resolvido: "Resolvido" };
+                   const marketplaceNome = { todos: "Todos", mercadolivre: "Mercado Livre", shopee: "Shopee", amazon: "Amazon" };
+                   const dataIso = (valor) => valor instanceof Date
+                       ? `${valor.getFullYear()}-${String(valor.getMonth() + 1).padStart(2, "0")}-${String(valor.getDate()).padStart(2, "0")}`
+                       : String(valor).slice(0, 10);
+                   const dataHoraCurta = (valor) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(valor));
+                   const diaFinalInclusivo = (valor) => { const data = new Date(`${dataIso(valor)}T12:00:00`); data.setDate(data.getDate() - 1); return dataCurta(data.toISOString().slice(0, 10)); }; %>
                 <div class="page-heading sales-analysis-heading">
                     <div><div class="page-eyebrow">OPERAÇÃO / DESEMPENHO</div><h1>Análise de vendas</h1><p>Compare o volume vendido por produto em períodos completos equivalentes.</p>
                         <% if (modoDev) { %><a class="analysis-demo-link" href="<%= demoAtiva ? '/relatorios' : `/relatorios?dias=${dias}&marketplace=${encodeURIComponent(marketplace || '')}&demo=1` %>"><%= demoAtiva ? "Voltar aos dados reais" : "Abrir demonstração com dados fictícios" %></a><% } %>
@@ -44,6 +53,8 @@
                 </div>
                 <% if (demoAtiva) { %><div class="analysis-demo-banner" role="status"><strong>DEMONSTRAÇÃO — DADOS FICTÍCIOS</strong><span>Exemplos para testar gráficos e alertas. Não vieram do MariaDB e não foram salvos no sistema.</span></div><% } %>
                 <% if (erro) { %><div class="app-alert app-alert-error" role="alert"><span>!</span><%= erro %></div><% } %>
+                <% if (typeof sucessoHistorico !== "undefined" && sucessoHistorico) { %><div class="app-alert app-alert-success" role="status"><span>✓</span><%= sucessoHistorico %></div><% } %>
+                <% if (typeof erroHistorico !== "undefined" && erroHistorico) { %><div class="app-alert app-alert-error" role="alert"><span>!</span>Não foi possível atualizar o histórico. Confira se a migration 004 foi aplicada.</div><% } %>
 
                 <% const formatarUnidades = (valor) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(Number(valor || 0));
                    const dataCurta = (valor) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(new Date(`${valor}T12:00:00`));
@@ -57,16 +68,38 @@
                 <section class="analysis-metrics" aria-label="Resumo comparativo">
                     <article class="analysis-metric"><span>UNIDADES NO PERÍODO ATUAL</span><strong><%= formatarUnidades(totais.unidadesAtuais) %></strong><small><%= periodos ? `${dataCurta(periodos.inicioAtual)} a ${dataCurta(new Date(new Date(`${periodos.fimAtual}T12:00:00`).getTime() - 86400000).toISOString().slice(0, 10))}` : "Período atual" %></small></article>
                     <article class="analysis-metric"><span>UNIDADES NO PERÍODO ANTERIOR</span><strong><%= formatarUnidades(totais.unidadesAnteriores) %></strong><small><%= periodos ? `${dataCurta(periodos.inicioAnterior)} a ${dataCurta(new Date(new Date(`${periodos.fimAnterior}T12:00:00`).getTime() - 86400000).toISOString().slice(0, 10))}` : "Período anterior" %></small></article>
-                    <article class="analysis-metric analysis-metric-alert"><span>ALERTAS DE QUEDA</span><strong><%= alertas.length %></strong><small>Produtos com queda de 30% ou mais e base suficiente</small></article>
+                    <article class="analysis-metric analysis-metric-alert"><span>ALERTAS DE QUEDA</span><strong><%= alertas.length %></strong><small>Queda de <%= configAlerta.quedaPercentual %>% ou mais; base mínima de <%= formatarUnidades(configAlerta.minimoUnidades) %></small></article>
                 </section>
 
                 <section class="catalog-panel analysis-alert-panel" aria-labelledby="alerts-title">
-                    <div class="catalog-header"><div><h2 id="alerts-title">Alertas de queda de vendas</h2><p>Um alerta exige ao menos 3 unidades no período anterior e queda igual ou maior que 30%.</p></div><span class="analysis-alert-count"><%= alertas.length %> alerta(s)</span></div>
+                    <div class="catalog-header"><div><h2 id="alerts-title">Alertas de queda de vendas</h2><p>Um alerta exige ao menos <%= formatarUnidades(configAlerta.minimoUnidades) %> unidades no período anterior e queda igual ou maior que <%= configAlerta.quedaPercentual %>%.</p></div><span class="analysis-alert-count"><%= alertas.length %> alerta(s)</span></div>
                     <% if (alertas.length) { %><div class="analysis-alert-list">
                         <% alertas.slice(0, 10).forEach((produto) => { %>
                             <article class="analysis-alert-item"><span class="analysis-alert-icon" aria-hidden="true">↓</span><div class="analysis-alert-copy"><strong><%= produto.nome %></strong><small><%= produto.sku %> · <%= formatarUnidades(produto.unidades_anteriores) %> para <%= formatarUnidades(produto.unidades_atuais) %> unidade(s)</small></div><strong class="analysis-alert-drop"><%= new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(produto.variacao_percentual) %>%</strong></article>
                         <% }); %>
                     </div><% } else { %><div class="analysis-alert-empty"><span>✓</span><div><strong>Nenhuma queda relevante detectada</strong><p><%= totais.produtosAnalisados ? "Os produtos analisados não ultrapassaram o limite definido." : "Os alertas serão calculados quando houver vendas vinculadas a produtos no catálogo." %></p></div></div><% } %>
+                    <% if (!demoAtiva) { %><form class="analysis-history-register" action="/relatorios/alertas/registrar" method="POST">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="dias" value="<%= dias %>"><input type="hidden" name="marketplace" value="<%= marketplace %>">
+                        <button class="app-button app-button-primary" type="submit" <%= alertas.length ? "" : "disabled" %>>Registrar alertas atuais no histórico</button>
+                        <small>O registro é manual e seguro para repetir: não duplica o mesmo produto, canal e período.</small>
+                    </form><% } %>
+                </section>
+
+                <section class="catalog-panel analysis-history-panel" aria-labelledby="alert-history-title">
+                    <div class="catalog-header"><div><h2 id="alert-history-title">Histórico de alertas</h2><p>Ocorrências registradas, com status compartilhado pela equipe.</p></div><span class="result-count"><strong><%= historicoAlertas.length %></strong> alerta(s)</span></div>
+                    <% if (historicoAlertas.length) { %><div class="analysis-history-list">
+                        <% historicoAlertas.forEach((alerta) => { %><article class="analysis-history-item">
+                            <div class="analysis-history-main"><div class="analysis-alert-copy"><strong><%= alerta.nome_snapshot %></strong><small><%= alerta.sku_snapshot %> · <%= marketplaceNome[alerta.marketplace] || alerta.marketplace %> · janela de <%= alerta.dias %> dias</small></div>
+                                <div class="analysis-history-period"><span><%= dataCurta(dataIso(alerta.inicio_periodo_atual)) %> a <%= diaFinalInclusivo(alerta.fim_periodo_atual) %></span><small>Anterior: <%= dataCurta(dataIso(alerta.inicio_periodo_anterior)) %> a <%= diaFinalInclusivo(alerta.fim_periodo_anterior) %></small></div>
+                                <strong class="analysis-alert-drop"><%= new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(Number(alerta.variacao_percentual)) %>%</strong><span class="analysis-history-status status-<%= alerta.status %>"><%= statusHistorico[alerta.status] || "Novo" %></span>
+                            </div>
+                            <div class="analysis-history-details"><span><%= formatarUnidades(alerta.unidades_anteriores) %> → <%= formatarUnidades(alerta.unidades_atuais) %> unidade(s)</span><span>Regra: queda ≥ <%= alerta.queda_percentual %>% com base mínima de <%= alerta.minimo_unidades %></span><span>Registrado em <%= dataHoraCurta(alerta.identificado_em) %></span></div>
+                            <% if (alerta.status !== "resolvido") { %><div class="analysis-history-actions">
+                                <% if (alerta.status === "novo") { %><form action="/relatorios/alertas/<%= alerta.id %>/status" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="status" value="lido"><input type="hidden" name="dias" value="<%= dias %>"><input type="hidden" name="marketplace" value="<%= marketplace %>"><button class="app-button app-button-light" type="submit">Marcar como lido</button></form><% } %>
+                                <form action="/relatorios/alertas/<%= alerta.id %>/status" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="status" value="resolvido"><input type="hidden" name="dias" value="<%= dias %>"><input type="hidden" name="marketplace" value="<%= marketplace %>"><button class="app-button app-button-light" type="submit">Resolver alerta</button></form>
+                            </div><% } %>
+                        </article><% }); %>
+                    </div><% } else { %><div class="analysis-table-empty">Nenhum alerta foi registrado ainda. Quando houver uma queda relevante, use o botão acima para guardar a ocorrência.</div><% } %>
                 </section>
 
                 <section class="catalog-panel analysis-chart-panel" aria-labelledby="comparison-chart-title">
@@ -92,7 +125,7 @@
                         <% }); %>
                     </tbody></table></div><% } else { %><div class="analysis-table-empty">Ainda não há produtos com vendas vinculadas para mostrar nesta comparação.</div><% } %>
                 </section>
-                <p class="analysis-method-note">A comparação usa períodos completos e consecutivos; o dia atual fica de fora. As regras são demonstrativas: mínimo de 3 unidades na base e queda de 30%. O alerta é calculado a cada consulta e não cria histórico de notificações. Só entram vendas aprovadas com item vinculado a um produto do catálogo.</p>
+                <p class="analysis-method-note">A comparação usa períodos completos e consecutivos; o dia atual fica de fora. Os limites são configuráveis por um administrador. O histórico é salvo quando você registra manualmente os alertas atuais. Só entram vendas aprovadas com item vinculado a um produto do catálogo.</p>
                 <footer class="app-footer"><span>© <%= new Date().getFullYear() %> Martins Importadora</span><span>Análise comparativa de vendas</span></footer>
             </div>
         </main>

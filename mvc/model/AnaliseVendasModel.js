@@ -73,7 +73,7 @@ class AnaliseVendasModel {
         this.agora = agora;
     }
 
-    async obterComparativo({ dias = 7, marketplace = "" } = {}) {
+    async obterComparativo({ dias = 7, marketplace = "", configuracao = { quedaPercentual: 30, minimoUnidades: 3 } } = {}) {
         const periodos = obterPeriodos(dias, this.agora());
         const canal = MARKETPLACES_PERMITIDOS.has(String(marketplace).toLowerCase())
             ? String(marketplace).toLowerCase()
@@ -111,10 +111,18 @@ class AnaliseVendasModel {
             ]
         );
 
-        const produtos = analisarProdutos(linhas);
+        const regrasAlerta = {
+            limiteQueda: Number(configuracao.quedaPercentual) || 30,
+            minimoUnidadesBase: Number(configuracao.minimoUnidades) || 3,
+        };
+        const produtos = analisarProdutos(linhas, regrasAlerta);
         return {
             periodos,
             marketplace: canal,
+            configuracao: {
+                quedaPercentual: regrasAlerta.limiteQueda,
+                minimoUnidades: regrasAlerta.minimoUnidadesBase,
+            },
             produtos,
             alertas: produtos.filter((produto) => produto.alerta_queda),
             totais: produtos.reduce((totais, produto) => ({
@@ -123,6 +131,76 @@ class AnaliseVendasModel {
                 produtosAnalisados: totais.produtosAnalisados + (produto.unidades_atuais || produto.unidades_anteriores ? 1 : 0),
             }), { unidadesAtuais: 0, unidadesAnteriores: 0, produtosAnalisados: 0 }),
         };
+    }
+
+    async registrarAlertas({ dias = 7, marketplace = "", configuracao, usuarioId } = {}) {
+        const comparativo = await this.obterComparativo({ dias, marketplace, configuracao });
+        const { periodos, configuracao: regras } = comparativo;
+        let registrados = 0;
+        for (const alerta of comparativo.alertas) {
+            if (!Number.isSafeInteger(Number(alerta.id)) || Number(alerta.id) < 1) continue;
+            await this.conexao.execute(
+                `INSERT INTO alertas_vendas (
+                    produto_id, sku_snapshot, nome_snapshot, marketplace, dias,
+                    inicio_periodo_atual, fim_periodo_atual,
+                    inicio_periodo_anterior, fim_periodo_anterior,
+                    unidades_anteriores, unidades_atuais, variacao_percentual,
+                    queda_percentual, minimo_unidades, criado_por, atualizado_por
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    sku_snapshot = VALUES(sku_snapshot),
+                    nome_snapshot = VALUES(nome_snapshot),
+                    fim_periodo_atual = VALUES(fim_periodo_atual),
+                    inicio_periodo_anterior = VALUES(inicio_periodo_anterior),
+                    fim_periodo_anterior = VALUES(fim_periodo_anterior),
+                    unidades_anteriores = VALUES(unidades_anteriores),
+                    unidades_atuais = VALUES(unidades_atuais),
+                    variacao_percentual = VALUES(variacao_percentual),
+                    queda_percentual = VALUES(queda_percentual),
+                    minimo_unidades = VALUES(minimo_unidades),
+                    atualizado_por = VALUES(atualizado_por),
+                    atualizado_em = CURRENT_TIMESTAMP`,
+                [
+                    alerta.id, alerta.sku, alerta.nome, comparativo.marketplace || "todos", periodos.dias,
+                    periodos.inicioAtual, periodos.fimAtual,
+                    periodos.inicioAnterior, periodos.fimAnterior,
+                    alerta.unidades_anteriores, alerta.unidades_atuais, alerta.variacao_percentual,
+                    regras.quedaPercentual, regras.minimoUnidades, usuarioId || null, usuarioId || null,
+                ]
+            );
+            registrados += 1;
+        }
+        return { registrados, alertas: comparativo.alertas };
+    }
+
+    async obterHistorico({ limite = 50 } = {}) {
+        const quantidade = Math.min(100, Math.max(1, Number(limite) || 50));
+        try {
+            const [linhas] = await this.conexao.execute(
+                `SELECT id, produto_id, sku_snapshot, nome_snapshot, marketplace, dias,
+                        inicio_periodo_atual, fim_periodo_atual,
+                        inicio_periodo_anterior, fim_periodo_anterior,
+                        unidades_anteriores, unidades_atuais, variacao_percentual,
+                        queda_percentual, minimo_unidades, status,
+                        identificado_em, atualizado_em
+                 FROM alertas_vendas
+                 ORDER BY CASE status WHEN 'novo' THEN 0 WHEN 'lido' THEN 1 ELSE 2 END,
+                          identificado_em DESC, id DESC
+                 LIMIT ?`,
+                [quantidade]
+            );
+            return linhas;
+        } catch (erro) {
+            if (erro.code === "ER_NO_SUCH_TABLE" || erro.code === "ER_BAD_TABLE_ERROR") return [];
+            throw erro;
+        }
+    }
+
+    async atualizarStatusAlerta({ id, status, usuarioId }) {
+        return this.conexao.execute(
+            "UPDATE alertas_vendas SET status = ?, atualizado_por = ? WHERE id = ? AND status <> 'resolvido'",
+            [status, usuarioId || null, id]
+        );
     }
 }
 

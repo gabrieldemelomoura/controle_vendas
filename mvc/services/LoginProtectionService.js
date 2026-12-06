@@ -7,7 +7,7 @@ const COOKIE_DISPOSITIVO = "login_device";
 const TEMPO_COOKIE_MS = 180 * 24 * 60 * 60 * 1000;
 
 class LoginProtectionService {
-    constructor({ secret = process.env.SESSION_SECRET || "chave-local-apenas-para-desenvolvimento", maxLoginsSimultaneos = 20, agora = Date.now } = {}) {
+    constructor({ secret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"), maxLoginsSimultaneos = 20, agora = Date.now } = {}) {
         this.secret = secret;
         this.maxLoginsSimultaneos = maxLoginsSimultaneos;
         this.agora = agora;

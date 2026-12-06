@@ -9,12 +9,15 @@ const linhasExemplo = [
     { id: 5, sku: "SKU-SEM-VENDA", nome: "Capa protetora", ativo: 1, marketplace: null, unidades_anteriores: 0, unidades_atuais: 0, faturamento_anterior: 0, faturamento_atual: 0 },
 ];
 
-function obterDemonstracao({ dias = 7, marketplace = "", agora = new Date() } = {}) {
+function obterDemonstracao({ dias = 7, marketplace = "", agora = new Date(), configuracao = { quedaPercentual: 30, minimoUnidades: 3 } } = {}) {
     const canal = String(marketplace).toLowerCase();
     const linhas = canal
         ? linhasExemplo.filter((linha) => linha.marketplace === canal || linha.marketplace === null)
         : linhasExemplo;
-    const produtos = AnaliseVendasModel.analisarProdutos(linhas);
+    const produtos = AnaliseVendasModel.analisarProdutos(linhas, {
+        limiteQueda: Number(configuracao.quedaPercentual) || 30,
+        minimoUnidadesBase: Number(configuracao.minimoUnidades) || 3,
+    });
     return {
         periodos: AnaliseVendasModel.obterPeriodos(dias, agora),
         marketplace: canal,
