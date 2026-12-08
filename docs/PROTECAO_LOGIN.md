@@ -43,3 +43,11 @@ Os contadores de risco e de concorrência são mantidos em memória neste proces
 Um ataque volumétrico de 10 mil origens não pode ser garantidamente contido apenas pelo Express. Em produção, coloque o sistema atrás de um WAF/CDN e configure regras de rate limit/challenge na borda. O limite local e o CAPTCHA adaptativo são camadas adicionais, não substituem proteção de rede, monitoramento ou capacidade de infraestrutura.
 
 Também não é possível determinar com segurança se uma senha válida pertence a outro site. O sistema verifica somente o hash local e não envia senhas a terceiros para compará-las.
+
+## Cadastro sob aprovação administrativa
+
+Novos cadastros são criados inativos e com `status_aprovacao = 'pendente'`; o cadastro não abre sessão. Em produção, a criação também exige Turnstile e há limite dedicado de cinco envios por IP por hora. A tabela de solicitações é a fonte de verdade; o aviso por e-mail é apenas uma notificação.
+
+O administrador precisa estar autenticado e enviar uma ação POST protegida por CSRF para aprovar ou rejeitar. Não existe link que aprove a conta automaticamente. Os destinatários são definidos no servidor em `ADMIN_NOTIFICATION_EMAIL` e podem ser separados por vírgula; eles nunca vêm de URL, formulário ou navegador. O administrador deve confirmar a identidade do solicitante por um canal confiável antes de aprovar.
+
+Para ativar o recurso no banco, execute uma vez `mvc/database/migrations/005_user_signup_approval.sql` no schema `controle_vendas`. A migration mantém as contas atuais com estado aprovado. Configure `ADMIN_NOTIFICATION_EMAIL` no `.env` local; para receber os avisos, o OAuth Gmail de envio já usado na recuperação de senha também precisa estar configurado. Se o envio falhar, o cadastro continua sem acesso e pode ser revisado pela fila em `/admin/usuarios`.

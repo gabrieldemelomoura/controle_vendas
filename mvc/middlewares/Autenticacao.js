@@ -7,11 +7,11 @@ function criarMiddlewaresAutenticacao(conexao = conexaoPadrao) {
 
         try {
             const [usuarios] = await conexao.execute(
-                `SELECT id, nome, perfil, ativo, versao_sessao FROM usuarios WHERE id = ? LIMIT 1`,
+                `SELECT id, nome, perfil, ativo, status_aprovacao, versao_sessao FROM usuarios WHERE id = ? LIMIT 1`,
                 [sessaoUsuario.id]
             );
             const usuario = usuarios[0];
-            if (!usuario || Number(usuario.ativo) !== 1 ||
+            if (!usuario || Number(usuario.ativo) !== 1 || usuario.status_aprovacao !== "aprovado" ||
                 Number(sessaoUsuario.versaoSenha) !== Number(usuario.versao_sessao)) {
                 return req.session.destroy(() => {
                     res.clearCookie("connect.sid");

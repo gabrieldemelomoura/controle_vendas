@@ -136,7 +136,7 @@ test("tentativa válida grava o aparelho, inicia sessão e libera capacidade", a
         registrarFalha: () => assert.fail("credencial válida não deve contar como falha"),
     };
     const controller = new LoginController({ get() {}, post() {} }, {
-        buscarPorUsuario: async () => ({ id: 2, nome: "Gabriel", perfil: "admin", ativo: 1, versao_sessao: 0, senha_hash: hash }),
+        buscarPorUsuario: async () => ({ id: 2, nome: "Gabriel", perfil: "admin", ativo: 1, status_aprovacao: "aprovado", versao_sessao: 0, senha_hash: hash }),
     }, {}, protecao, { disponivel: false, siteKey: "" });
     const req = { body: { usuario: "gabriel@example.test", senha: "SenhaValida123" }, ip: "203.0.113.2", headers: {}, session: {
         regenerate: (callback) => callback(null),
@@ -165,4 +165,14 @@ test("tela de login mostra o honeypot e só carrega CAPTCHA quando o risco pede"
     assert.match(html, /site-key-fixture/);
     assert.match(html, /api\.js/);
     assert.match(html, /gabriel@example\.test/);
+});
+
+test("tela de cadastro não quebra quando a resposta não define captchaRequired", async () => {
+    const view = path.join(__dirname, "..", "mvc", "views", "Login", "login.ejs");
+    const html = await ejs.renderFile(view, {
+        erro: "Não foi possível criar a conta. Tente novamente.", aba: "cadastro", csrfToken: "csrf-fixture",
+        captchaCadastro: false, captchaSiteKey: "", usuarioDigitado: "",
+    });
+    assert.match(html, /Não foi possível criar a conta/);
+    assert.match(html, /signup-panel/);
 });

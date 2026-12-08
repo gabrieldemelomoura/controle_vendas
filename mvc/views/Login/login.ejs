@@ -157,11 +157,14 @@
                 </div>
 
 
-                <% if (erro) { %>
+                <% if (typeof erro !== "undefined" && erro) { %>
                     <div class="erro" role="alert">
                         <span class="error-icon">!</span>
                         <span><%= erro %></span>
                     </div>
+                <% } %>
+                <% if (typeof mensagem === "string" && mensagem) { %>
+                    <div class="login-success" role="status"><span><%= mensagem %></span></div>
                 <% } %>
 
 
@@ -237,7 +240,7 @@
                         <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
                     </div>
 
-                    <% if (captchaRequired && captchaSiteKey) { %>
+                    <% if (typeof captchaRequired !== "undefined" && captchaRequired && captchaSiteKey) { %>
                         <div class="login-captcha" aria-label="Verificação de segurança">
                             <div class="cf-turnstile" data-sitekey="<%= captchaSiteKey %>" data-action="login"></div>
                             <small>Verificação adicional para proteger sua conta.</small>
@@ -313,6 +316,13 @@
                             </div>
                         </div>
 
+                        <% if (typeof captchaCadastro !== "undefined" && captchaCadastro && captchaSiteKey) { %>
+                            <div class="login-captcha" aria-label="Verificação de segurança">
+                                <div class="cf-turnstile" data-sitekey="<%= captchaSiteKey %>" data-action="cadastro"></div>
+                                <small>Confirme a verificação para solicitar acesso.</small>
+                            </div>
+                        <% } %>
+
                         <button type="submit" class="login-button">
                             <span>Criar conta</span>
                         </button>
@@ -363,6 +373,6 @@
             });
         });
     </script>
-    <% if (captchaRequired && captchaSiteKey) { %><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script><% } %>
+    <% if (((typeof captchaRequired !== "undefined" && captchaRequired && aba === 'login') || (typeof captchaCadastro !== "undefined" && captchaCadastro)) && captchaSiteKey) { %><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script><% } %>
 </body>
 </html>

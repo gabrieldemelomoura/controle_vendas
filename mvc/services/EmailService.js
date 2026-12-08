@@ -88,6 +88,34 @@ class EmailService {
         }
     }
 
+    async enviarAvisoCadastro(destinatario, nome, email, urlAdmin) {
+        if (typeof destinatario !== "string" || !/^[^\s@\r\n]+@[^\s@\r\n]+\.[^\s@\r\n]+$/.test(destinatario)) {
+            throw new TypeError("ADMIN_NOTIFICATION_EMAIL inválido.");
+        }
+        const token = await this.obterAccessToken();
+        const escapar = (valor) => String(valor).replace(/[&<>"']/g, (caractere) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[caractere]);
+        const assunto = "Nova solicitação de acesso | Martins Importadora";
+        const texto = `Uma nova solicitação de acesso foi criada.\nNome: ${nome}\nE-mail: ${email}\n\nEntre no sistema para revisar e decidir: ${urlAdmin}\n\nEste aviso não aprova o cadastro automaticamente.`;
+        const html = `<p>Uma nova solicitação de acesso foi criada.</p><p><strong>Nome:</strong> ${escapar(nome)}<br><strong>E-mail:</strong> ${escapar(email)}</p><p><a href="${escapar(urlAdmin)}">Entre no sistema para revisar</a></p><p>Este aviso não aprova o cadastro automaticamente. Faça login como administrador e decida na tela de usuários.</p>`;
+        const mime = [
+            `From: ${this.remetente.replace(/[\r\n]/g, "")}`, `To: ${destinatario}`,
+            `Subject: =?UTF-8?B?${Buffer.from(assunto).toString("base64")}?=`, "MIME-Version: 1.0",
+            'Content-Type: multipart/alternative; boundary="controle-vendas-cadastro"', "",
+            "--controle-vendas-cadastro", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", codificarBase64Mime(texto),
+            "--controle-vendas-cadastro", 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", codificarBase64Mime(html),
+            "--controle-vendas-cadastro--", "",
+        ].join("\r\n");
+        const resposta = await this.fetch(GMAIL_API, {
+            method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+            body: JSON.stringify({ raw: Buffer.from(mime, "utf8").toString("base64url") }),
+        });
+        if (!resposta.ok) {
+            const erro = new Error("O Gmail não conseguiu enviar o aviso administrativo.");
+            erro.code = resposta.status === 401 || resposta.status === 403 ? "GOOGLE_GMAIL_PERMISSION_ERROR" : "GOOGLE_GMAIL_SEND_ERROR";
+            throw erro;
+        }
+    }
+
     async verificarConexao() {
         await this.obterAccessToken();
         return true;

@@ -19,6 +19,7 @@ class LoginController {
 
     configurarRotas() {
         const limitarLogin = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+        const limitarCadastro = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
         const limitarRecuperacao = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 
         this.app.get("/", (req, res) => res.redirect("/login"));
@@ -26,7 +27,7 @@ class LoginController {
         this.app.get("/login", this.exibirLogin);
         this.app.post("/login", limitarLogin, validarTokenCsrf, this.autenticar);
         this.app.get("/cadastro", this.exibirCadastro);
-        this.app.post("/cadastro", limitarLogin, validarTokenCsrf, this.cadastrar);
+        this.app.post("/cadastro", limitarCadastro, validarTokenCsrf, this.cadastrar);
         this.app.get("/recuperar-senha", this.exibirSolicitacaoRedefinicao);
         this.app.post("/recuperar-senha", limitarRecuperacao, validarTokenCsrf, this.solicitarRedefinicao);
         this.app.get("/redefinir-senha", this.exibirRedefinicao);
@@ -35,12 +36,14 @@ class LoginController {
 
     exibirLogin = (req, res) => res.render("Login/login", {
         erro: null, aba: "login", captchaRequired: false,
+        captchaCadastro: this.captchaService.disponivel,
         captchaSiteKey: this.captchaService.siteKey, usuarioDigitado: "",
     });
 
     renderizarLogin = (res, { erro, status = 401, captchaRequired = false, usuarioDigitado = "" }) =>
         res.status(status).render("Login/login", {
             erro, aba: "login", captchaRequired,
+            captchaCadastro: this.captchaService.disponivel,
             captchaSiteKey: this.captchaService.siteKey,
             usuarioDigitado, csrfToken: res.locals?.csrfToken,
         });
@@ -60,7 +63,7 @@ class LoginController {
     };
 
     exibirCadastro = (req, res) => res.render("Login/login", {
-        erro: null, aba: "cadastro", captchaRequired: false,
+        erro: null, aba: "cadastro", captchaRequired: false, captchaCadastro: this.captchaService.disponivel,
         captchaSiteKey: this.captchaService.siteKey, usuarioDigitado: "",
     });
 
@@ -126,7 +129,7 @@ class LoginController {
 
         try {
             const usuarioEncontrado = await this.loginModel.buscarPorUsuario(usuario);
-            const senhaValida = usuarioEncontrado && Number(usuarioEncontrado.ativo) === 1 &&
+            const senhaValida = usuarioEncontrado && Number(usuarioEncontrado.ativo) === 1 && usuarioEncontrado.status_aprovacao === "aprovado" &&
                 await bcrypt.compare(senha, usuarioEncontrado.senha_hash);
             if (!senhaValida) {
                 this.protecao.registrarFalha(avaliacao.chaveConta);
@@ -150,28 +153,54 @@ class LoginController {
             const usuario = String(req.body?.usuario || "").trim().toLowerCase();
             const senha = req.body?.senha;
             if (!nome || !usuario || typeof senha !== "string") {
-                return res.status(400).render("Login/login", { erro: "Preencha todos os campos para criar sua conta.", aba: "cadastro" });
+                return res.status(400).render("Login/login", { erro: "Preencha todos os campos para criar sua conta.", aba: "cadastro", captchaCadastro: this.captchaService.disponivel, captchaSiteKey: this.captchaService.siteKey });
             }
 
             const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(usuario);
             const tamanhoSenha = Buffer.byteLength(senha, "utf8");
             if (nome.length > 100 || usuario.length > 150 || !emailValido) {
-                return res.status(400).render("Login/login", { erro: "Confira o nome e informe um e-mail válido.", aba: "cadastro" });
+                return res.status(400).render("Login/login", { erro: "Confira o nome e informe um e-mail válido.", aba: "cadastro", captchaCadastro: this.captchaService.disponivel, captchaSiteKey: this.captchaService.siteKey });
             }
             if (tamanhoSenha < 8 || tamanhoSenha > 72) {
-                return res.status(400).render("Login/login", { erro: "A senha deve ter entre 8 e 72 bytes.", aba: "cadastro" });
+                return res.status(400).render("Login/login", { erro: "A senha deve ter entre 8 e 72 bytes.", aba: "cadastro", captchaCadastro: this.captchaService.disponivel, captchaSiteKey: this.captchaService.siteKey });
+            }
+
+            if (process.env.NODE_ENV === "production" && !this.captchaService.disponivel) {
+                return res.status(503).render("Login/login", { erro: "O cadastro está temporariamente indisponível. Tente novamente mais tarde.", aba: "cadastro", captchaCadastro: false, captchaSiteKey: "" });
+            }
+            if (this.captchaService.disponivel) {
+                const captcha = req.body?.["cf-turnstile-response"];
+                if (typeof captcha !== "string" || !(await this.captchaService.verificar(captcha, req.ip, "cadastro"))) {
+                    return res.status(403).render("Login/login", { erro: "Conclua a verificação de segurança para enviar o cadastro.", aba: "cadastro", captchaCadastro: true, captchaSiteKey: this.captchaService.siteKey, csrfToken: res.locals?.csrfToken });
+                }
             }
 
             const senhaHash = await bcrypt.hash(senha, 12);
-            const id = await this.loginModel.criarUsuario(nome, usuario, senhaHash);
-            await this.iniciarSessao(req, { id, nome, perfil: "usuario" });
-            return res.redirect("/home");
+            await this.loginModel.criarUsuario(nome, usuario, senhaHash);
+            const base = process.env.APP_BASE_URL || (process.env.NODE_ENV === "production" ? null : `http://localhost:${process.env.PORT || 3000}`);
+            if (process.env.ADMIN_NOTIFICATION_EMAIL && base) {
+                const url = new URL("/admin/usuarios?status=pendentes", base).toString();
+                const destinatarios = [...new Set(
+                    process.env.ADMIN_NOTIFICATION_EMAIL.split(/[;,]/).map((email) => email.trim()).filter(Boolean)
+                )];
+                for (const [indice, destinatario] of destinatarios.entries()) {
+                    try {
+                        await this.emailService.enviarAvisoCadastro(destinatario, nome, usuario, url);
+                    } catch (erroEmail) {
+                        console.error(`Aviso de novo cadastro não enviado ao destinatário ${indice + 1}:`, erroEmail.code || erroEmail.name || "ERRO");
+                    }
+                }
+            }
+            return res.status(202).render("Login/login", {
+                erro: null, aba: "login", captchaRequired: false, captchaCadastro: this.captchaService.disponivel, captchaSiteKey: this.captchaService.siteKey,
+                usuarioDigitado: "", mensagem: "Solicitação recebida. Um administrador analisará seu acesso. Você poderá entrar após a aprovação.",
+            });
         } catch (erro) {
             if (erro.code === "ER_DUP_ENTRY") {
-                return res.status(409).render("Login/login", { erro: "Já existe uma conta cadastrada com esse e-mail.", aba: "cadastro" });
+                return res.status(409).render("Login/login", { erro: "Já existe uma conta cadastrada com esse e-mail.", aba: "cadastro", captchaCadastro: this.captchaService.disponivel, captchaSiteKey: this.captchaService.siteKey });
             }
             console.error("Erro ao cadastrar usuário:", erro.code || erro.name || "ERRO");
-            return res.status(500).render("Login/login", { erro: "Não foi possível criar a conta. Tente novamente.", aba: "cadastro" });
+            return res.status(500).render("Login/login", { erro: "Não foi possível criar a conta. Tente novamente.", aba: "cadastro", captchaCadastro: this.captchaService.disponivel, captchaSiteKey: this.captchaService.siteKey });
         }
     };
 

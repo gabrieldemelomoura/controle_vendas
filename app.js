@@ -24,6 +24,7 @@ const MercadoLivreController = require("./mvc/controllers/MercadoLivreController
 const AnaliseVendasController = require("./mvc/controllers/AnaliseVendasController");
 const ConfiguracaoAlertaController = require("./mvc/controllers/ConfiguracaoAlertaController");
 const { fornecerTokenCsrf } = require("./mvc/middlewares/Csrf");
+const { validarEntradasEscalares } = require("./mvc/middlewares/EntradasEscalares");
 const DashboardModel = require("./mvc/model/DashboardModel");
 
 class Server {
@@ -44,8 +45,9 @@ class Server {
         if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET) {
             throw new Error("SESSION_SECRET deve estar configurado em produção.");
         }
-        this.app.use(express.urlencoded({ extended: true }));
-        this.app.use(express.json());
+        this.app.use(express.urlencoded({ extended: true, limit: "32kb" }));
+        this.app.use(express.json({ limit: "32kb" }));
+        this.app.use(validarEntradasEscalares);
 
         this.app.use(
             session({

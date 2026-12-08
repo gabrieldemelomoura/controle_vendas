@@ -209,6 +209,14 @@ td small {
   margin: 0;
 }
 
+.usuarios-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
 .acao-inativar,
 .acao-reativar {
   padding: 8px 12px;

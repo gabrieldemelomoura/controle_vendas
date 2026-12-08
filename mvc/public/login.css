@@ -561,6 +561,20 @@ body {
     line-height: 1.5;
 }
 
+.login-success {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 22px;
+    padding: 13px 15px;
+    border: 1px solid #B7E4C7;
+    border-radius: 8px;
+    background: #EFFAF3;
+    color: #176B3A;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
 .error-icon {
     display: grid;
     place-items: center;

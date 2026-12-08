@@ -55,3 +55,29 @@ test("Turnstile não aceita token vazio nem funciona sem chaves", async () => {
         if (secretAntiga === undefined) delete process.env.TURNSTILE_SECRET_KEY; else process.env.TURNSTILE_SECRET_KEY = secretAntiga;
     }
 });
+
+test("chaves oficiais dummy do Turnstile funcionam em desenvolvimento, mas não em produção", async () => {
+    const antigos = {
+        site: process.env.TURNSTILE_SITE_KEY,
+        secret: process.env.TURNSTILE_SECRET_KEY,
+        hostname: process.env.TURNSTILE_EXPECTED_HOSTNAME,
+        nodeEnv: process.env.NODE_ENV,
+        fetch: global.fetch,
+    };
+    process.env.TURNSTILE_SITE_KEY = "1x00000000000000000000AA";
+    process.env.TURNSTILE_SECRET_KEY = "1x0000000000000000000000000000000AA";
+    process.env.TURNSTILE_EXPECTED_HOSTNAME = "localhost";
+    global.fetch = async () => ({ ok: true, json: async () => ({ success: true, hostname: "example.com" }) });
+    try {
+        process.env.NODE_ENV = "development";
+        assert.equal(await new TurnstileService().verificar("XXXX.DUMMY.TOKEN.XXXX", "127.0.0.1", "cadastro"), true);
+        process.env.NODE_ENV = "production";
+        assert.equal(await new TurnstileService().verificar("XXXX.DUMMY.TOKEN.XXXX", "127.0.0.1", "cadastro"), false);
+    } finally {
+        if (antigos.site === undefined) delete process.env.TURNSTILE_SITE_KEY; else process.env.TURNSTILE_SITE_KEY = antigos.site;
+        if (antigos.secret === undefined) delete process.env.TURNSTILE_SECRET_KEY; else process.env.TURNSTILE_SECRET_KEY = antigos.secret;
+        if (antigos.hostname === undefined) delete process.env.TURNSTILE_EXPECTED_HOSTNAME; else process.env.TURNSTILE_EXPECTED_HOSTNAME = antigos.hostname;
+        if (antigos.nodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = antigos.nodeEnv;
+        global.fetch = antigos.fetch;
+    }
+});

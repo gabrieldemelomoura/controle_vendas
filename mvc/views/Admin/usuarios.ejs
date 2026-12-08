@@ -20,6 +20,21 @@
                 <div class="page-heading"><div><div class="page-eyebrow">ADMINISTRAÇÃO / ACESSOS</div><h1>Gerenciar usuários</h1><p>Consulte as contas e controle quem pode acessar o sistema.</p></div></div>
                 <% if (sucesso) { %><div class="usuarios-alerta sucesso" role="status"><%= sucesso %></div><% } %>
                 <% if (erro) { %><div class="usuarios-alerta erro" role="alert"><%= erro %></div><% } %>
+                <% const pendentes = usuarios.filter((item) => item.status_aprovacao === "pendente"); %>
+                <section class="usuarios-cartao" style="margin-bottom:20px">
+                    <div class="usuarios-cartao-topo"><div><h2>Solicitações pendentes</h2><p>Aprove somente solicitações que você reconhece e cujo acesso foi confirmado por um canal confiável.</p></div><span class="usuarios-contagem"><%= pendentes.length %> pendentes</span></div>
+                    <% if (pendentes.length) { %>
+                        <div class="usuarios-tabela-wrap"><table><thead><tr><th>Solicitante</th><th>E-mail declarado</th><th>Ação</th></tr></thead><tbody>
+                            <% pendentes.forEach((solicitacao) => { %><tr>
+                                <td><strong><%= solicitacao.nome %></strong></td><td><%= solicitacao.usuario %></td>
+                                <td class="acoes-coluna" style="display:flex;gap:8px">
+                                    <form action="/admin/usuarios/<%= solicitacao.id %>/aprovar" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="acao-reativar" type="submit">Aprovar</button></form>
+                                    <form action="/admin/usuarios/<%= solicitacao.id %>/rejeitar" method="POST" onsubmit="return confirm('Rejeitar esta solicitação?')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="acao-inativar" type="submit">Rejeitar</button></form>
+                                </td>
+                            </tr><% }); %>
+                        </tbody></table></div>
+                    <% } else { %><div class="usuarios-vazio">Nenhuma solicitação pendente.</div><% } %>
+                </section>
                 <section class="usuarios-cartao">
                     <div class="usuarios-cartao-topo"><div><h2>Contas cadastradas</h2><p>Somente administradores podem alterar o acesso.</p></div><span class="usuarios-contagem"><%= usuarios.length %> contas</span></div>
                     <div class="usuarios-tabela-wrap"><table>
@@ -28,12 +43,23 @@
                             <tr>
                                 <td><strong><%= usuarioLista.nome %></strong><small><%= usuarioLista.usuario %></small></td>
                                 <td><span class="perfil <%= usuarioLista.perfil === 'admin' ? 'perfil-admin' : '' %>"><%= usuarioLista.perfil === 'admin' ? 'Administrador' : 'Usuário' %></span></td>
-                                <td><span class="estado <%= Number(usuarioLista.ativo) ? 'ativo' : 'inativo' %>"><%= Number(usuarioLista.ativo) ? 'Ativo' : 'Inativo' %></span></td>
+                                <td><span class="estado <%= Number(usuarioLista.ativo) ? 'ativo' : 'inativo' %>"><%= usuarioLista.status_aprovacao === 'pendente' ? 'Pendente' : usuarioLista.status_aprovacao === 'rejeitado' ? 'Rejeitado' : Number(usuarioLista.ativo) ? 'Ativo' : 'Inativo' %></span></td>
                                 <td class="acoes-coluna">
-                                <% if (Number(usuarioLista.ativo)) { %>
+                                <% if (usuarioLista.status_aprovacao === 'pendente') { %>
+                                    <span class="conta-atual">Aguardando decisão</span>
+                                <% } else if (Number(usuarioLista.ativo) && usuarioLista.status_aprovacao === 'aprovado') { %>
+                                    <div class="usuarios-acoes">
                                     <% if (Number(usuarioLista.id) === usuarioAtualId) { %><span class="conta-atual">Sua conta</span><% } else { %>
                                         <form action="/admin/usuarios/<%= usuarioLista.id %>/inativar" method="POST" onsubmit="return confirm('Inativar o acesso deste usuário?')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="acao-inativar" type="submit">Inativar</button></form>
                                     <% } %>
+                                    <% if (Number(usuarioLista.id) !== usuarioAtualId) { %>
+                                        <form action="/admin/usuarios/<%= usuarioLista.id %>/perfil" method="POST" onsubmit="return confirm('Alterar o perfil deste usuário? As sessões existentes serão encerradas.')">
+                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                            <input type="hidden" name="perfil" value="<%= usuarioLista.perfil === 'admin' ? 'usuario' : 'admin' %>">
+                                            <% if (usuarioLista.perfil === 'admin') { %><button class="acao-inativar" type="submit">Remover admin</button><% } else { %><button class="acao-reativar" type="submit">Tornar admin</button><% } %>
+                                        </form>
+                                    <% } %>
+                                    </div>
                                 <% } else { %>
                                     <form action="/admin/usuarios/<%= usuarioLista.id %>/reativar" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="acao-reativar" type="submit">Reativar</button></form>
                                 <% } %>

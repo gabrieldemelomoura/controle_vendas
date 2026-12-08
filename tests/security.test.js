@@ -17,7 +17,7 @@ test("bloqueia acesso sem sessão e mantém rota pública para login", async () 
 test("bloqueia uma conta inativa e encerra a sessão", async () => {
     let destruida = false;
     let redirecionada = false;
-    const conexao = { execute: async () => [[{ id: 7, nome: "Conta", perfil: "usuario", ativo: 0, versao_sessao: 0 }]] };
+    const conexao = { execute: async () => [[{ id: 7, nome: "Conta", perfil: "usuario", ativo: 0, status_aprovacao: "aprovado", versao_sessao: 0 }]] };
     const { exigirLogin } = criarMiddlewaresAutenticacao(conexao);
     const req = { session: { usuario: { id: 7, versaoSenha: 0 }, destroy: (cb) => { destruida = true; cb(); } } };
     const res = { clearCookie() {}, redirect: (url) => { redirecionada = url === "/login"; } };
@@ -28,7 +28,7 @@ test("bloqueia uma conta inativa e encerra a sessão", async () => {
 
 test("encerra sessões cuja senha foi redefinida depois do login", async () => {
     let destruida = false;
-    const conexao = { execute: async () => [[{ id: 7, nome: "Conta", perfil: "usuario", ativo: 1, versao_sessao: 2 }]] };
+    const conexao = { execute: async () => [[{ id: 7, nome: "Conta", perfil: "usuario", ativo: 1, status_aprovacao: "aprovado", versao_sessao: 2 }]] };
     const { exigirLogin } = criarMiddlewaresAutenticacao(conexao);
     const req = { session: { usuario: { id: 7, versaoSenha: 1 }, destroy: (cb) => { destruida = true; cb(); } } };
     const res = { clearCookie() {}, redirect: () => {} };
@@ -55,6 +55,15 @@ test("registra rotas de login, cadastro e recuperação com limites de tentativa
     new LoginController(app, {}, { enviarLinkRedefinicao: async () => {} });
     for (const [method, route] of [["GET", "/recuperar-senha"], ["POST", "/recuperar-senha"], ["GET", "/redefinir-senha"], ["POST", "/redefinir-senha"], ["POST", "/cadastro"], ["POST", "/logout"]]) {
         assert.ok(rotas.some((item) => item[0] === method && item[1] === route), `${method} ${route} não foi registrada`);
+    }
+    const UsuarioController = require("../mvc/controllers/UsuarioController");
+    const adminRotas = [];
+    new UsuarioController({ get: (...args) => adminRotas.push(["GET", ...args]), post: (...args) => adminRotas.push(["POST", ...args]) }, {});
+    for (const rota of ["/admin/usuarios/:id/aprovar", "/admin/usuarios/:id/rejeitar", "/admin/usuarios/:id/perfil"]) {
+        const registro = adminRotas.find((item) => item[0] === "POST" && item[1] === rota);
+        assert.ok(registro, `${rota} não registrada`);
+        assert.equal(registro.slice(2, 5).every((middleware) => typeof middleware === "function"), true);
+        assert.equal(registro.length, 6, `${rota} deve exigir login, admin, CSRF e controller`);
     }
 });
 

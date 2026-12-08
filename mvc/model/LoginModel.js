@@ -7,7 +7,7 @@ class LoginModel {
 
     async buscarPorUsuario(usuario) {
         const [usuarios] = await this.conexao.execute(
-            `SELECT id, nome, usuario, senha_hash, perfil, ativo, versao_sessao
+            `SELECT id, nome, usuario, senha_hash, perfil, ativo, status_aprovacao, versao_sessao
              FROM usuarios WHERE usuario = ? LIMIT 1`,
             [usuario]
         );
@@ -16,7 +16,8 @@ class LoginModel {
 
     async criarUsuario(nome, usuario, senhaHash) {
         const [resultado] = await this.conexao.execute(
-            `INSERT INTO usuarios (nome, usuario, senha_hash) VALUES (?, ?, ?)`,
+            `INSERT INTO usuarios (nome, usuario, senha_hash, ativo, status_aprovacao)
+             VALUES (?, ?, ?, 0, 'pendente')`,
             [nome, usuario, senhaHash]
         );
         return resultado.insertId;
